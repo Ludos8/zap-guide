@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Zap : connecter l'abonnement</title>
+<!--
+  Page ouverte par le QR code de l'app Zap, pour taper son abonnement sur un téléphone.
+  Servie par l'app elle-même (Android) : le formulaire lui est envoyé directement, sans sortir du Wi-Fi.
+  Servie sur Internet (télés Samsung) : le formulaire est chiffré ici, avec la clé écrite après le # du lien, avant de passer par ppng.io, un relais public qui ne garde rien.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0A0B0E; color: #F6F6F8; font: 16px/1.45 system-ui, 'Segoe UI', sans-serif; display: flex; justify-content: center; padding: 28px 18px 40px; }
+  main { width: 100%; max-width: 460px; }
+  header { display: flex; align-items: center; margin-bottom: 22px; } header svg { width: 44px; margin-right: 14px; flex: none; }
+  h1 { font-size: 25px; line-height: 1.15; margin: 0; }
+  .choix { display: flex; gap: 6px; margin: 4px 0 18px; }
+  .choix button { background: none; color: #A6AAB5; padding: 10px 16px; } .choix button[aria-pressed=true] { background: rgba(255,255,255,.14); color: #F6F6F8; }
+  label { display: block; margin-bottom: 16px; font-size: 14px; color: #A6AAB5; }
+  input { display: block; width: 100%; margin-top: 6px; padding: 13px 14px; border: 2px solid transparent; border-radius: 12px; background: rgba(255,255,255,.12); color: #F6F6F8; font: inherit; font-size: 16px; }
+  input:focus { outline: 0; border-color: #F6F6F8; } input::placeholder { color: #7d818c; }
+  .aide { border-radius: 16px; background: rgba(255,255,255,.06); padding: 14px 14px 2px; margin-bottom: 18px; }
+  .aide b { color: #F6F6F8; font-weight: 600; } .aide p { margin: 0 0 14px; font-size: 14px; color: #7FD8A0; } .aide p.erreur { color: #FF8379; } .aide p:empty { display: none; }
+  .voir { display: flex; align-items: center; } .voir input { width: 20px; height: 20px; margin: 0 10px 0 0; accent-color: #FF5D50; }
+  button { border: 0; border-radius: 24px; padding: 14px 24px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #FF5D50; outline-offset: 2px; }
+  #envoi { width: 100%; background: #F6F6F8; color: #0A0B0E; } #envoi:disabled { opacity: .5; cursor: default; }
+  #message { margin: 0 0 14px; } #message:empty { display: none; } #message.erreur { color: #FF8379; } #fini { margin: 0 0 14px; font-size: 18px; } #envoi { margin-bottom: 16px; }
+  small { color: #A6AAB5; font-size: 14px; display: block; }
+  [hidden] { display: none !important; }
+</style></head><body><main>
+<header><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#4B3BFF"/><path d="M32 30H90L62 72H90V90H28L58 48H32Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg><h1>Connecte ton abonnement</h1></header>
+<form autocomplete="off" novalidate>
+  <label data-nom hidden>Nom du profil<input name="name" placeholder="Salon, Chambre…" maxlength="24" autocomplete="off"></label>
+  <div class="choix"><button type="button" data-t="xtream" aria-pressed="true">Xtream Codes</button><button type="button" data-t="m3u" aria-pressed="false">Lien M3U</button></div>
+  <div data-z="xtream">
+    <div class="aide"><label><b>Tu as un lien M3U ?</b> Colle-le ici, il remplit les cases.<input id="lien" inputmode="url" placeholder="http://…/get.php?username=…" spellcheck="false" autocapitalize="none" autocomplete="off"></label><p id="lu" role="status"></p></div>
+    <label>Adresse du serveur<input name="server" inputmode="url" placeholder="http://serveur:port" spellcheck="false" autocapitalize="none"></label>
+    <label>Identifiant<input name="user" spellcheck="false" autocapitalize="none" autocomplete="off"></label>
+    <label>Mot de passe<input name="password" type="password" autocapitalize="none" autocomplete="new-password"></label>
+    <label class="voir"><input type="checkbox" id="voir">Afficher le mot de passe</label>
+  </div>
+  <div data-z="m3u" hidden>
+    <label>Lien de la playlist<input name="playlist" inputmode="url" placeholder="http://…" spellcheck="false" autocapitalize="none"></label>
+    <label>Lien du guide TV (facultatif)<input name="epg" inputmode="url" placeholder="http://….xml.gz" spellcheck="false" autocapitalize="none"></label>
+  </div>
+  <p id="message" role="status"></p>
+  <button id="envoi">Envoyer</button>
+</form>
+<p id="fini" role="status"></p>
+<small id="mot"></small>
+</main>
+<script>
+const $ = s => document.querySelector(s), form = $('form'), f = form.elements, note = $('#message'), send = $('#envoi');
+// Sans clé dans le lien, c'est l'app Android qui sert cette page. Sinon, elle vient d'Internet et tout est chiffré.
+const mark = location.hash.slice(1), near = location.protocol === 'http:' && mark.length < 22, named = /n$/.test(mark), secret = mark.slice(0, 22), relay = 'https://ppng.io/';
+let kind = 'xtream', link = null;
+const say = (t, c) => { note.textContent = t; note.className = c || ''; };
+$('[data-nom]').hidden = !named;
+$('#mot').textContent = near ? "Tes identifiants vont droit à l'appareil, sans sortir de ton Wi-Fi." : 'Tes identifiants sont chiffrés sur ce téléphone. Seule ta télé peut les lire.';
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { kind = b.dataset.t; document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); document.querySelectorAll('[data-z]').forEach(z => z.hidden = z.dataset.z !== kind); say(''); });
+$('#voir').onchange = e => { f.password.type = e.target.checked ? 'text' : 'password'; };
+/** http://serveur:port/get.php?username=…&password=… : tout y est. */
+const split = text => { try { const u = new URL(/^https?:/i.test(text) ? text : 'http://' + text), user = u.searchParams.get('username'), password = u.searchParams.get('password'); return user && password ? { server: u.origin + u.pathname.replace(/\/[^/]*\.php$/, '').replace(/\/+$/, ''), user, password } : null; } catch (_) { return null; } };
+const fillIn = o => { f.server.value = o.server; f.user.value = o.user; f.password.value = o.password; };
+$('#lien').oninput = e => { const t = e.target.value.trim(), o = t && split(t), p = $('#lu'); p.className = t && !o ? 'erreur' : ''; p.textContent = !t ? '' : o ? "C'est rempli. Tu peux envoyer." : "Ce lien ne contient pas d'identifiants. Choisis plutôt « Lien M3U » au-dessus."; if (o) fillIn(o); };
+f.server.addEventListener('input', () => { const o = split(f.server.value.trim()); if (o) fillIn(o); });
+
+const code = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), read = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+/** Canal chiffré avec la télé. Même méthode que js/invite.js dans l'app. */
+const open = async () => {
+  const raw = read(secret), key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']), topic = 'zap-' + code((await crypto.subtle.digest('SHA-256', raw)).slice(0, 18));
+  const lock = async o => { const iv = crypto.getRandomValues(new Uint8Array(12)); return code(iv) + '.' + code(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o)))); };
+  const unlock = async t => { const [iv, body] = t.split('.').map(read); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, body))); };
+  return async o => {
+    const to = code(crypto.getRandomValues(new Uint8Array(9))), stop = new AbortController(), end = setTimeout(() => stop.abort(), 60000);
+    try {
+      // L'envoi n'aboutit que si la télé écoute : le relais ne garde rien.
+      const r = await fetch(relay + topic, { method: 'POST', body: await lock({ form: o, to }), signal: stop.signal });
+      if (!r.ok) throw new Error('relais');
+      await r.text();
+      const a = await fetch(relay + topic + '-' + to, { cache: 'no-store', signal: stop.signal });
+      if (!a.ok) throw new Error('relais');
+      return (await unlock(await a.text())).answer || {};
+    } catch (x) { throw stop.signal.aborted ? new Error('muet') : x; } finally { clearTimeout(end); }
+  };
+};
+if (!near) {
+  if (!/^[\w-]{22}n?$/.test(mark)) { form.hidden = $('#mot').hidden = true; $('#fini').textContent = 'Cette page s\'ouvre en scannant le QR code affiché par Zap.'; }
+  else link = open().catch(() => null);
+}
+form.onsubmit = async e => {
+  e.preventDefault();
+  const v = k => f[k].value.trim(), o = kind === 'm3u' ? { type: 'm3u', playlist: v('playlist'), epg: v('epg') } : { type: 'xtream', server: v('server'), user: v('user'), password: v('password'), epg: '' };
+  if (named) o.name = v('name');
+  if (kind === 'm3u' ? !o.playlist : !o.server || !o.user || !o.password) { say(kind === 'm3u' ? "Écris d'abord le lien de ta playlist." : "Remplis l'adresse du serveur, l'identifiant et le mot de passe.", 'erreur'); return; }
+  send.disabled = true; say('Connexion…');
+  try {
+    let a;
+    if (near) { const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }); if (!r.ok) throw new Error('refus'); a = await r.json(); }
+    else a = await (await link)(o);
+    if (a.ok) { form.hidden = true; $('#mot').hidden = true; $('#fini').textContent = "C'est bon ! Tu peux fermer cette page."; } else say(a.error || "Zap n'a pas pu se connecter.", 'erreur');
+  } catch (x) { say(x.message === 'muet' ? "Zap n'a pas répondu. Vérifie que le QR code est toujours à l'écran, puis scanne-le de nouveau." : near ? "Zap ne répond plus. Vérifie que ce téléphone est sur le même Wi-Fi et que le QR code est toujours à l'écran." : 'Envoi impossible. Vérifie ta connexion à Internet, puis réessaie.', 'erreur'); }
+  send.disabled = false;
+};
+</script></body></html>
