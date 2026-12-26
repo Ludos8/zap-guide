@@ -1,0 +1,28 @@
+name: Guide TV
+on:
+  schedule:
+    # Heure UTC. Le guide d'origine est refait vers 3 h 45 ; le second passage rattrape un premier manqué.
+    - cron: '40 4 * * *'
+    - cron: '40 10 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: guide
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 preparer.py
+      - name: Publier sur la branche guide, sans garder les anciens
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --orphan nouveau
+          git rm -rfq --cached .
+          git add guide.xml
+          git commit -qm "Guide du $(date -u +%F)"
+          git push -f origin nouveau:guide
