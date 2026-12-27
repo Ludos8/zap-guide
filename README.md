@@ -1,6 +1,6 @@
 # zap-guide
 
-Programme TV des chaînes françaises, réduit aux quatre jours qui viennent. Refait chaque nuit par GitHub.
+Programme TV des chaînes françaises, réduit aux quatre jours qui viennent, puis les soirées des grandes chaînes jusqu’à une semaine. Refait chaque nuit par GitHub.
 
 - Source : [xmltvfr.fr](https://xmltvfr.fr) (projet [XML TV Fr](https://github.com/racacax/XML-TV-Fr)).
 - Fichier : branche `guide`, `guide.xml`, au format XMLTV.
