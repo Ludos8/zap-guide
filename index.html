@@ -74,16 +74,24 @@ const open = async () => {
   const lock = async o => { const iv = crypto.getRandomValues(new Uint8Array(12)); return code(iv) + '.' + code(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o)))); };
   const unlock = async t => { const [iv, body] = t.split('.').map(read); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, body))); };
   return async o => {
-    const to = code(crypto.getRandomValues(new Uint8Array(9))), stop = new AbortController(), end = setTimeout(() => stop.abort(), 60000);
-    try {
-      // L'envoi n'aboutit que si la télé écoute : le relais ne garde rien.
-      const r = await fetch(relay + topic, { method: 'POST', body: await lock({ form: o, to }), signal: stop.signal });
-      if (!r.ok) throw new Error('relais');
-      await r.text();
-      const a = await fetch(relay + topic + '-' + to, { cache: 'no-store', signal: stop.signal });
-      if (!a.ok) throw new Error('relais');
-      return (await unlock(await a.text())).answer || {};
-    } catch (x) { throw stop.signal.aborted ? new Error('muet') : x; } finally { clearTimeout(end); }
+    // Le relais ne garde rien et un envoi peut se perdre : il est refait jusqu'à la réponse. La télé ne compte le même qu'une fois.
+    const to = code(crypto.getRandomValues(new Uint8Array(9))), body = await lock({ form: o, to }), open = new Set(), from = Date.now(), rest = ms => new Promise(ok => setTimeout(ok, ms));
+    let over = false, heard = 0;
+    const ask = async (path, more, ms) => {
+      const stop = new AbortController(), end = setTimeout(() => stop.abort(), ms);
+      open.add(stop);
+      try { const r = await fetch(relay + path, { cache: 'no-store', signal: stop.signal, ...more }), text = await r.text(); return r.ok ? text : null; } catch (_) { return null; } finally { clearTimeout(end); open.delete(stop); }
+    };
+    const answer = async () => { while (!over) { const t = await ask(topic + '-' + to, {}, 6000), got = t && await unlock(t).catch(() => null); if (got) return got.answer || {}; await rest(400); } };
+    const put = async () => {
+      while (!over) {
+        const ok = await ask(topic, { method: 'POST', body }, 8000) !== null;
+        if (ok && !heard) heard = Date.now();
+        if (Date.now() - (heard || from) > (heard ? 60000 : 25000)) throw new Error(navigator.onLine ? 'muet' : 'reseau');
+        await rest(ok ? 4000 : 800);
+      }
+    };
+    try { return await Promise.race([answer(), put()]); } finally { over = true; open.forEach(s => s.abort()); }
   };
 };
 if (!near) {
