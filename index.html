@@ -3,7 +3,8 @@
 <!--
   Page ouverte par le QR code de l'app Zap, pour taper son abonnement sur un téléphone.
   Servie par l'app elle-même (Android) : le formulaire lui est envoyé directement, sans sortir du Wi-Fi.
-  Servie sur Internet (télés Samsung) : le formulaire est chiffré ici, avec la clé écrite après le # du lien, avant de passer par ppng.io, un relais public qui ne garde rien.
+  Si Zap est sur le téléphone, Android l'ouvre à la place de cette page ; sinon le bouton « Envoyer mes comptes depuis Zap » le fait.
+  Servie sur Internet (télés Samsung et Android) : le formulaire est chiffré ici, avec la clé écrite après le # du lien, avant de passer par ppng.io, un relais public qui ne garde rien.
 -->
 <style>
   * { box-sizing: border-box; }
@@ -23,10 +24,13 @@
   button:focus-visible { outline: 2px solid #FF5D50; outline-offset: 2px; }
   #envoi { width: 100%; background: #F6F6F8; color: #0A0B0E; } #envoi:disabled { opacity: .5; cursor: default; }
   #message { margin: 0 0 14px; } #message:empty { display: none; } #message.erreur { color: #FF8379; } #fini { margin: 0 0 14px; font-size: 18px; } #envoi { margin-bottom: 16px; }
+  #zap { margin-bottom: 26px; padding-bottom: 26px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  #zap a { display: block; border-radius: 24px; padding: 14px 24px; margin-bottom: 10px; background: #FF5D50; color: #0A0B0E; font-weight: 600; text-align: center; text-decoration: none; }
   small { color: #A6AAB5; font-size: 14px; display: block; }
   [hidden] { display: none !important; }
 </style></head><body><main>
 <header><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#4B3BFF"/><path d="M32 30H90L62 72H90V90H28L58 48H32Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg><h1>Connecte ton abonnement</h1></header>
+<div id="zap" hidden><a>Envoyer mes comptes depuis Zap</a><small>Si Zap est déjà connecté sur ce téléphone. Sinon, remplis les cases ci-dessous.</small></div>
 <form autocomplete="off" novalidate>
   <label data-nom hidden>Nom du profil<input name="name" placeholder="Salon, Chambre…" maxlength="24" autocomplete="off"></label>
   <div class="choix"><button type="button" data-t="xtream" aria-pressed="true">Xtream Codes</button><button type="button" data-t="m3u" aria-pressed="false">Lien M3U</button></div>
@@ -50,7 +54,7 @@
 <script>
 const $ = s => document.querySelector(s), form = $('form'), f = form.elements, note = $('#message'), send = $('#envoi');
 // Sans clé dans le lien, c'est l'app Android qui sert cette page. Sinon, elle vient d'Internet et tout est chiffré.
-const mark = location.hash.slice(1), near = location.protocol === 'http:' && mark.length < 22, named = /n$/.test(mark), secret = mark.slice(0, 22), relay = 'https://ppng.io/';
+const mark = location.hash.slice(1), near = location.protocol === 'http:' && mark.length < 22, named = near ? mark === 'n' : mark[22] === 'n', secret = mark.slice(0, 22), relay = 'https://ppng.io/';
 let kind = 'xtream', link = null;
 const say = (t, c) => { note.textContent = t; note.className = c || ''; };
 $('[data-nom]').hidden = !named;
@@ -83,8 +87,13 @@ const open = async () => {
   };
 };
 if (!near) {
-  if (!/^[\w-]{22}n?$/.test(mark)) { form.hidden = $('#mot').hidden = true; $('#fini').textContent = 'Cette page s\'ouvre en scannant le QR code affiché par Zap.'; }
+  if (!/^[\w-]{22}n?z?$/.test(mark)) { form.hidden = $('#mot').hidden = true; $('#fini').textContent = 'Cette page s\'ouvre en scannant le QR code affiché par Zap.'; }
   else link = open().catch(() => null);
+  // « z » : cette télé sait recevoir les comptes de Zap. Sans Zap sur le téléphone, le bouton ramène ici.
+  if (/^[\w-]{22}n?z$/.test(mark) && /Android/.test(navigator.userAgent)) {
+    $('#zap').hidden = false;
+    $('#zap a').href = 'intent://comptes/' + mark + '#Intent;scheme=zap;package=fr.vitrail.tv.essai;S.browser_fallback_url=' + encodeURIComponent(location.href.split('#')[0] + '#' + mark.replace(/z$/, '')) + ';end';
+  }
 }
 form.onsubmit = async e => {
   e.preventDefault();
@@ -96,7 +105,7 @@ form.onsubmit = async e => {
     let a;
     if (near) { const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }); if (!r.ok) throw new Error('refus'); a = await r.json(); }
     else a = await (await link)(o);
-    if (a.ok) { form.hidden = true; $('#mot').hidden = true; $('#fini').textContent = "C'est bon ! Tu peux fermer cette page."; } else say(a.error || "Zap n'a pas pu se connecter.", 'erreur');
+    if (a.ok) { form.hidden = $('#mot').hidden = $('#zap').hidden = true; $('#fini').textContent = "C'est bon ! Tu peux fermer cette page."; } else say(a.error || "Zap n'a pas pu se connecter.", 'erreur');
   } catch (x) { say(x.message === 'muet' ? "Zap n'a pas répondu. Vérifie que le QR code est toujours à l'écran, puis scanne-le de nouveau." : near ? "Zap ne répond plus. Vérifie que ce téléphone est sur le même Wi-Fi et que le QR code est toujours à l'écran." : 'Envoi impossible. Vérifie ta connexion à Internet, puis réessaie.', 'erreur'); }
   send.disabled = false;
 };
