@@ -37,6 +37,7 @@
   <button class="ligne" type="button" data-t="xtream"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8.500 20.500h7"/></svg>IPTV</button>
   <button class="ligne" type="button" data-t="jellyfin"><svg viewBox="0 0 24 24"><path d="M12 3.500c2 0 9 12.500 8 14.500s-15 2-16 0s6-14.500 8-14.500z"/><path d="M12 10c.9 0 3.700 5 3.300 5.800s-6.200.8-6.600 0s2.400-5.800 3.300-5.800z"/></svg>Jellyfin</button>
   <button class="ligne" type="button" data-t="plex"><svg viewBox="0 0 24 24"><path d="M8 4h4l5 8l-5 8h-4l5-8z"/></svg>Plex</button>
+  <button id="assez" class="gros" type="button" hidden>Non, c'est tout</button>
 </div>
 <form autocomplete="off" novalidate hidden>
   <div data-z="xtream jellyfin">
@@ -58,17 +59,18 @@
 <script>
 const $ = s => document.querySelector(s), form = $('form'), f = form.elements, note = $('#message'), send = $('#envoi');
 // Sans clé dans le lien, c'est l'app Android qui sert cette page. Sinon, elle vient d'Internet et tout est chiffré.
-const mark = location.hash.slice(1), near = location.protocol === 'http:' && mark.length < 22, secret = mark.slice(0, 22), relay = 'https://ppng.io/', want = ((near ? mark : location.search).match(/[ptf]$/) || ['t'])[0];
+const mark = location.hash.slice(1), near = location.protocol === 'http:' && mark.length < 22, secret = mark.slice(0, 22), relay = 'https://ppng.io/';
+let want = ((near ? mark : location.search).match(/[ptf]$/) || ['t'])[0];
 const titles = { xtream: 'Tes chaînes', m3u: 'Tes chaînes', jellyfin: 'Jellyfin', plex: 'Plex' };
-let kind = '', link = null;
+let kind = '', link = null, more = false;
 const say = (t, c) => { note.textContent = t; note.className = c || ''; }, title = t => { $('h1').textContent = t; };
 /** Page montrée : le choix (''), ou ce qu'on remplit. */
 const go = k => {
   kind = k;
   say('');
-  title(titles[k] || (want === 'f' ? 'Tes films et tes séries' : 'Connecte la télé'));
+  title(titles[k] || (more ? 'Ajouter autre chose\u00a0?' : want === 'f' ? 'Tes films et tes séries' : 'Connecte la télé'));
   $('#choix').hidden = !!k; form.hidden = !k; $('#fini').hidden = true;
-  const back = !!k && (want !== 't' || !$('#zap').hidden);
+  const back = !!k && (more || want !== 't' || !$('#zap').hidden);
   $('#retour').hidden = !back; $('#logo').style.display = back ? 'none' : '';
   document.querySelectorAll('[data-z]').forEach(z => z.hidden = z.dataset.z.split(' ').indexOf(k) < 0);
 };
@@ -76,7 +78,12 @@ const go = k => {
 const done = (t, ...kids) => { title(t); $('#choix').hidden = form.hidden = $('#retour').hidden = true; $('#logo').style.display = ''; $('#fini').hidden = false; $('#fini').replaceChildren(...kids); };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { go(b.dataset.t); if (kind === 'plex') form.onsubmit(); });
-document.querySelectorAll('.ligne').forEach(b => { b.hidden = want === 't' ? b.dataset.t !== 'xtream' : want === 'f' && b.dataset.t === 'xtream'; });
+const offer = () => document.querySelectorAll('.ligne').forEach(b => { b.hidden = want === 't' ? b.dataset.t !== 'xtream' : want === 'f' && b.dataset.t === 'xtream'; });
+offer();
+// La télé attend l'autre moitié : chaînes, ou films et séries. Un refus lui dit d'ouvrir l'app, sans attendre sa réponse.
+const next = w => { more = true; want = w; form.reset(); offer(); $('#zap').hidden = true; $('#assez').hidden = false; send.textContent = 'Connecter'; go(''); };
+const fine = () => done("C'est bon !", el('p', '', 'La télé est connectée. Tu peux fermer cette page.'));
+$('#assez').onclick = () => { fine(); link.then(f => f({ type: 'fini' })).catch(() => {}); };
 $('#retour').onclick = () => go('');
 $('#voir').onclick = () => { const on = f.password.type === 'password'; f.password.type = on ? 'text' : 'password'; $('#voir').textContent = on ? 'Cacher' : 'Voir'; };
 /** http://serveur:port/get.php?username=…&password=… : tout y est. */
@@ -138,7 +145,7 @@ form.onsubmit = async e => {
       box.append(...Array.from(code).map(c => el('span', '', c)));
       b.href = 'https://www.plex.tv/link/?pin=' + code; b.target = '_blank'; b.rel = 'noopener noreferrer';
       done('Plus qu\'à valider ce code', box, el('p', '', 'Connecte-toi à Plex, valide, et la télé suit toute seule.'), b);
-    } else if (a.ok) done("C'est bon !", el('p', '', 'La télé est connectée. Tu peux fermer cette page.')); else say(a.error || "Zap n'a pas pu se connecter.", 'erreur');
+    } else if (a.ok && !near && /^[tf]$/.test(a.more)) next(a.more); else if (a.ok) fine(); else say(a.error || "Zap n'a pas pu se connecter.", 'erreur');
   } catch (x) { say(x.message === 'muet' ? "Zap n'a pas répondu. Vérifie que le QR code est toujours à l'écran, puis scanne-le de nouveau." : near ? "Zap ne répond plus. Vérifie que ce téléphone est sur le même Wi-Fi et que le QR code est toujours à l'écran." : 'Envoi impossible. Vérifie ta connexion à Internet, puis réessaie.', 'erreur'); }
   send.disabled = false;
 };
