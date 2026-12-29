@@ -60,7 +60,7 @@
 const $ = s => document.querySelector(s), form = $('form'), f = form.elements, note = $('#message'), send = $('#envoi');
 // Sans clé dans le lien, c'est l'app Android qui sert cette page. Sinon, elle vient d'Internet et tout est chiffré.
 const mark = location.hash.slice(1), near = location.protocol === 'http:' && mark.length < 22, secret = mark.slice(0, 22), relay = 'https://ppng.io/';
-let want = ((near ? mark : location.search).match(/[ptf]$/) || ['t'])[0];
+let want = ((near ? mark : location.search).match(/[ptfjx]$/) || ['t'])[0];
 const titles = { xtream: 'Tes chaînes', m3u: 'Tes chaînes', jellyfin: 'Jellyfin', plex: 'Plex' };
 let kind = '', link = null, more = false;
 const say = (t, c) => { note.textContent = t; note.className = c || ''; }, title = t => { $('h1').textContent = t; };
@@ -68,7 +68,7 @@ const say = (t, c) => { note.textContent = t; note.className = c || ''; }, title
 const go = k => {
   kind = k;
   say('');
-  title(titles[k] || (more ? 'Ajouter autre chose\u00a0?' : want === 'f' ? 'Tes films et tes séries' : 'Connecte la télé'));
+  title(titles[k] || (more ? 'Ajouter autre chose\u00a0?' : /[fjx]/.test(want) ? 'Tes films et tes séries' : 'Connecte la télé'));
   $('#choix').hidden = !!k; form.hidden = !k; $('#fini').hidden = true;
   const back = !!k && (more || want !== 't' || !$('#zap').hidden);
   $('#retour').hidden = !back; $('#logo').style.display = back ? 'none' : '';
@@ -78,7 +78,7 @@ const go = k => {
 const done = (t, ...kids) => { title(t); $('#choix').hidden = form.hidden = $('#retour').hidden = true; $('#logo').style.display = ''; $('#fini').hidden = false; $('#fini').replaceChildren(...kids); };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { go(b.dataset.t); if (kind === 'plex') form.onsubmit(); });
-const offer = () => document.querySelectorAll('.ligne').forEach(b => { b.hidden = want === 't' ? b.dataset.t !== 'xtream' : want === 'f' && b.dataset.t === 'xtream'; });
+const offer = () => document.querySelectorAll('.ligne').forEach(b => { const only = { t: 'xtream', j: 'jellyfin', x: 'plex' }[want]; b.hidden = only ? b.dataset.t !== only : want === 'f' && b.dataset.t === 'xtream'; });
 offer();
 // La télé attend l'autre moitié : chaînes, ou films et séries. Un refus lui dit d'ouvrir l'app, sans attendre sa réponse.
 const next = w => { more = true; want = w; form.reset(); offer(); $('#zap').hidden = true; $('#assez').hidden = false; send.textContent = 'Connecter'; go(''); };
