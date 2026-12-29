@@ -1,71 +1,87 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Zap : connecter l'abonnement</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Zap : connecter la télé</title>
 <!--
-  Page ouverte par le QR code de l'app Zap, pour taper son abonnement sur un téléphone.
+  Page ouverte par le QR code de l'app Zap, pour connecter la télé depuis un téléphone : abonnement IPTV, Jellyfin ou Plex.
+  La télé dit ce qu'elle attend juste avant le # : p, tout ; t, l'abonnement ; f, Jellyfin ou Plex. Rien : une version d'avant la 2.0.47, qui ne connaît que l'abonnement.
   Servie par l'app elle-même (Android) : le formulaire lui est envoyé directement, sans sortir du Wi-Fi.
   Si Zap est sur le téléphone, Android l'ouvre à la place de cette page ; sinon le bouton « Envoyer mes comptes depuis Zap » le fait.
   Servie sur Internet (télés Samsung et Android) : le formulaire est chiffré ici, avec la clé écrite après le # du lien, avant de passer par ppng.io, un relais public qui ne garde rien.
 -->
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; background: #0A0B0E; color: #F6F6F8; font: 16px/1.45 system-ui, 'Segoe UI', sans-serif; display: flex; justify-content: center; padding: 28px 18px 40px; }
-  main { width: 100%; max-width: 460px; }
-  header { display: flex; align-items: center; margin-bottom: 22px; } header svg { width: 44px; margin-right: 14px; flex: none; }
-  h1 { font-size: 25px; line-height: 1.15; margin: 0; }
-  .choix { display: flex; gap: 6px; margin: 4px 0 18px; }
-  .choix button { background: none; color: #A6AAB5; padding: 10px 16px; } .choix button[aria-pressed=true] { background: rgba(255,255,255,.14); color: #F6F6F8; }
-  label { display: block; margin-bottom: 16px; font-size: 14px; color: #A6AAB5; }
-  input { display: block; width: 100%; margin-top: 6px; padding: 13px 14px; border: 2px solid transparent; border-radius: 12px; background: rgba(255,255,255,.12); color: #F6F6F8; font: inherit; font-size: 16px; }
-  input:focus { outline: 0; border-color: #F6F6F8; } input::placeholder { color: #7d818c; }
-  .aide { border-radius: 16px; background: rgba(255,255,255,.06); padding: 14px 14px 2px; margin-bottom: 18px; }
-  .aide b { color: #F6F6F8; font-weight: 600; } .aide p { margin: 0 0 14px; font-size: 14px; color: #7FD8A0; } .aide p.erreur { color: #FF8379; } .aide p:empty { display: none; }
-  .voir { display: flex; align-items: center; } .voir input { width: 20px; height: 20px; margin: 0 10px 0 0; accent-color: #FF5D50; }
-  button { border: 0; border-radius: 24px; padding: 14px 24px; font: inherit; font-weight: 600; cursor: pointer; }
-  button:focus-visible { outline: 2px solid #FF5D50; outline-offset: 2px; }
-  #envoi { width: 100%; background: #F6F6F8; color: #0A0B0E; } #envoi:disabled { opacity: .5; cursor: default; }
-  #message { margin: 0 0 14px; } #message:empty { display: none; } #message.erreur { color: #FF8379; } #fini { margin: 0 0 14px; font-size: 18px; } #envoi { margin-bottom: 16px; }
-  #zap { margin-bottom: 26px; padding-bottom: 26px; border-bottom: 1px solid rgba(255,255,255,.12); }
-  #zap a { display: block; border-radius: 24px; padding: 14px 24px; margin-bottom: 10px; background: #FF5D50; color: #0A0B0E; font-weight: 600; text-align: center; text-decoration: none; }
-  small { color: #A6AAB5; font-size: 14px; display: block; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; background: #090A12; color: #F8F8FC; font: 16px/1.45 system-ui, 'Segoe UI', sans-serif; display: flex; justify-content: center; padding: 26px 22px 40px; }
+  main { width: 100%; max-width: 420px; display: flex; flex-direction: column; }
+  header { height: 40px; margin-bottom: 34px; display: flex; align-items: center; } header svg { width: 40px; flex: none; }
+  h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 24px; font-weight: 800; }
+  button, .gros { border: 0; border-radius: 14px; padding: 16px 20px; font: inherit; font-weight: 700; cursor: pointer; color: inherit; }
+  :focus-visible { outline: 2px solid #FF6A5E; outline-offset: 2px; }
+  .ligne { width: 100%; display: flex; align-items: center; margin-bottom: 12px; padding: 20px; background: #20222E; font-weight: 600; font-size: 17px; text-align: left; }
+  .ligne svg { width: 28px; margin-right: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .gros { display: block; width: 100%; margin-top: 8px; background: #F8F8FC; color: #0A0B14; text-align: center; text-decoration: none; } .gros:disabled { opacity: .5; cursor: default; }
+  #zap a { margin: 0 0 12px; background: #FF6A5E; }
+  .leger { background: none; color: #A6AAB5; font-weight: 500; font-size: 15px; padding: 14px; align-self: center; }
+  #retour { background: none; padding: 8px; margin-left: -8px; line-height: 0; } #retour svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  form { display: flex; flex-direction: column; }
+  input { display: block; width: 100%; margin-bottom: 12px; padding: 16px; border: 2px solid transparent; border-radius: 14px; background: #20222E; color: #F8F8FC; font: inherit; font-size: 16px; }
+  input:focus { outline: 0; border-color: #FF6A5E; } input::placeholder { color: #8b8f9d; }
+  .secret { position: relative; } .secret input { padding-right: 76px; } .secret button { position: absolute; right: 4px; top: 4px; padding: 13px 14px; background: none; color: #A6AAB5; font-size: 14px; font-weight: 600; }
+  #message { margin: 6px 0 6px; } #message:empty { display: none; } #message.erreur { color: #FF8379; }
+  p { margin: 0 0 18px; color: #B9BCCB; }
+  .code { display: flex; margin-bottom: 22px; } .code span { width: 58px; height: 70px; margin-right: 10px; border-radius: 14px; background: #20222E; font-size: 34px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
   [hidden] { display: none !important; }
 </style></head><body><main>
-<header><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#4B3BFF"/><path d="M32 30H90L62 72H90V90H28L58 48H32Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg><h1>Connecte ton abonnement</h1></header>
-<div id="zap" hidden><a>Envoyer mes comptes depuis Zap</a><small>Si Zap est déjà connecté sur ce téléphone. Sinon, remplis les cases ci-dessous.</small></div>
-<form autocomplete="off" novalidate>
-  <label data-nom hidden>Nom du profil<input name="name" placeholder="Salon, Chambre…" maxlength="24" autocomplete="off"></label>
-  <div class="choix"><button type="button" data-t="xtream" aria-pressed="true">Xtream Codes</button><button type="button" data-t="m3u" aria-pressed="false">Lien M3U</button></div>
-  <div data-z="xtream">
-    <div class="aide"><label><b>Tu as un lien M3U ?</b> Colle-le ici, il remplit les cases.<input id="lien" inputmode="url" placeholder="http://…/get.php?username=…" spellcheck="false" autocapitalize="none" autocomplete="off"></label><p id="lu" role="status"></p></div>
-    <label>Adresse du serveur<input name="server" inputmode="url" placeholder="http://serveur:port" spellcheck="false" autocapitalize="none"></label>
-    <label>Identifiant<input name="user" spellcheck="false" autocapitalize="none" autocomplete="off"></label>
-    <label>Mot de passe<input name="password" type="password" autocapitalize="none" autocomplete="new-password"></label>
-    <label class="voir"><input type="checkbox" id="voir">Afficher le mot de passe</label>
+<header><button id="retour" type="button" aria-label="Retour" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7l7 7"/></svg></button><svg id="logo" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#4B3BFF"/><path d="M32 30H90L62 72H90V90H28L58 48H32Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg></header>
+<h1>Connecte la télé</h1>
+<div id="choix" hidden>
+  <div id="zap" hidden><a class="gros">Envoyer les comptes de Zap</a></div>
+  <button class="ligne" type="button" data-t="xtream"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8.500 20.500h7"/></svg>IPTV</button>
+  <button class="ligne" type="button" data-t="jellyfin"><svg viewBox="0 0 24 24"><path d="M12 3.500c2 0 9 12.500 8 14.500s-15 2-16 0s6-14.500 8-14.500z"/><path d="M12 10c.9 0 3.700 5 3.300 5.800s-6.200.8-6.600 0s2.400-5.800 3.300-5.800z"/></svg>Jellyfin</button>
+  <button class="ligne" type="button" data-t="plex"><svg viewBox="0 0 24 24"><path d="M8 4h4l5 8l-5 8h-4l5-8z"/></svg>Plex</button>
+</div>
+<form autocomplete="off" novalidate hidden>
+  <div data-z="xtream jellyfin">
+    <input name="server" aria-label="Adresse du serveur" placeholder="Adresse du serveur" inputmode="url" spellcheck="false" autocapitalize="none">
+    <input name="user" aria-label="Identifiant" placeholder="Identifiant" spellcheck="false" autocapitalize="none" autocomplete="off">
+    <div class="secret"><input name="password" aria-label="Mot de passe" placeholder="Mot de passe" type="password" autocapitalize="none" autocomplete="new-password"><button type="button" id="voir">Voir</button></div>
   </div>
-  <div data-z="m3u" hidden>
-    <label>Lien de la playlist<input name="playlist" inputmode="url" placeholder="http://…" spellcheck="false" autocapitalize="none"></label>
-    <label>Lien du guide TV (facultatif)<input name="epg" inputmode="url" placeholder="http://….xml.gz" spellcheck="false" autocapitalize="none"></label>
+  <div data-z="m3u">
+    <input name="playlist" aria-label="Lien M3U" placeholder="Lien M3U" inputmode="url" spellcheck="false" autocapitalize="none">
+    <input name="epg" aria-label="Lien du guide TV" placeholder="Lien du guide TV (facultatif)" inputmode="url" spellcheck="false" autocapitalize="none">
   </div>
   <p id="message" role="status"></p>
-  <button id="envoi">Envoyer</button>
+  <button id="envoi" class="gros">Connecter</button>
+  <button type="button" class="leger" data-z="xtream" data-t="m3u">J'ai un lien M3U</button>
+  <button type="button" class="leger" data-z="m3u" data-t="xtream">J'ai un identifiant</button>
 </form>
-<p id="fini" role="status"></p>
-<small id="mot"></small>
+<div id="fini" role="status" hidden></div>
 </main>
 <script>
 const $ = s => document.querySelector(s), form = $('form'), f = form.elements, note = $('#message'), send = $('#envoi');
 // Sans clé dans le lien, c'est l'app Android qui sert cette page. Sinon, elle vient d'Internet et tout est chiffré.
-const mark = location.hash.slice(1), near = location.protocol === 'http:' && mark.length < 22, named = near ? mark === 'n' : mark[22] === 'n', secret = mark.slice(0, 22), relay = 'https://ppng.io/';
-let kind = 'xtream', link = null;
-const say = (t, c) => { note.textContent = t; note.className = c || ''; };
-$('[data-nom]').hidden = !named;
-$('#mot').textContent = near ? "Tes identifiants vont droit à l'appareil, sans sortir de ton Wi-Fi." : 'Tes identifiants sont chiffrés sur ce téléphone. Seule ta télé peut les lire.';
-document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { kind = b.dataset.t; document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); document.querySelectorAll('[data-z]').forEach(z => z.hidden = z.dataset.z !== kind); say(''); });
-$('#voir').onchange = e => { f.password.type = e.target.checked ? 'text' : 'password'; };
+const mark = location.hash.slice(1), near = location.protocol === 'http:' && mark.length < 22, secret = mark.slice(0, 22), relay = 'https://ppng.io/', want = ((near ? mark : location.search).match(/[ptf]$/) || ['t'])[0];
+const titles = { xtream: 'Tes chaînes', m3u: 'Tes chaînes', jellyfin: 'Jellyfin', plex: 'Plex' };
+let kind = '', link = null;
+const say = (t, c) => { note.textContent = t; note.className = c || ''; }, title = t => { $('h1').textContent = t; };
+/** Page montrée : le choix (''), ou ce qu'on remplit. */
+const go = k => {
+  kind = k;
+  say('');
+  title(titles[k] || (want === 'f' ? 'Tes films et tes séries' : 'Connecte la télé'));
+  $('#choix').hidden = !!k; form.hidden = !k; $('#fini').hidden = true;
+  const back = !!k && (want !== 't' || !$('#zap').hidden);
+  $('#retour').hidden = !back; $('#logo').style.display = back ? 'none' : '';
+  document.querySelectorAll('[data-z]').forEach(z => z.hidden = z.dataset.z.split(' ').indexOf(k) < 0);
+};
+/** Dernière page, quand il n'y a plus rien à remplir ici. */
+const done = (t, ...kids) => { title(t); $('#choix').hidden = form.hidden = $('#retour').hidden = true; $('#logo').style.display = ''; $('#fini').hidden = false; $('#fini').replaceChildren(...kids); };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { go(b.dataset.t); if (kind === 'plex') form.onsubmit(); });
+document.querySelectorAll('.ligne').forEach(b => { b.hidden = want === 't' ? b.dataset.t !== 'xtream' : want === 'f' && b.dataset.t === 'xtream'; });
+$('#retour').onclick = () => go('');
+$('#voir').onclick = () => { const on = f.password.type === 'password'; f.password.type = on ? 'text' : 'password'; $('#voir').textContent = on ? 'Cacher' : 'Voir'; };
 /** http://serveur:port/get.php?username=…&password=… : tout y est. */
 const split = text => { try { const u = new URL(/^https?:/i.test(text) ? text : 'http://' + text), user = u.searchParams.get('username'), password = u.searchParams.get('password'); return user && password ? { server: u.origin + u.pathname.replace(/\/[^/]*\.php$/, '').replace(/\/+$/, ''), user, password } : null; } catch (_) { return null; } };
-const fillIn = o => { f.server.value = o.server; f.user.value = o.user; f.password.value = o.password; };
-$('#lien').oninput = e => { const t = e.target.value.trim(), o = t && split(t), p = $('#lu'); p.className = t && !o ? 'erreur' : ''; p.textContent = !t ? '' : o ? "C'est rempli. Tu peux envoyer." : "Ce lien ne contient pas d'identifiants. Choisis plutôt « Lien M3U » au-dessus."; if (o) fillIn(o); };
-f.server.addEventListener('input', () => { const o = split(f.server.value.trim()); if (o) fillIn(o); });
+f.server.addEventListener('input', () => { const o = split(f.server.value.trim()); if (o) { f.server.value = o.server; f.user.value = o.user; f.password.value = o.password; } });
 
 const code = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), read = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 /** Canal chiffré avec la télé. Même méthode que js/invite.js dans l'app. */
@@ -94,26 +110,35 @@ const open = async () => {
     try { return await Promise.race([answer(), put()]); } finally { over = true; open.forEach(s => s.abort()); }
   };
 };
-if (!near) {
-  if (!/^[\w-]{22}n?z?$/.test(mark)) { form.hidden = $('#mot').hidden = true; $('#fini').textContent = 'Cette page s\'ouvre en scannant le QR code affiché par Zap.'; }
-  else link = open().catch(() => null);
+if (!near && !/^[\w-]{22}n?z?$/.test(mark)) done("Scanne le QR code de la télé", el('p', '', "Cette page s'ouvre avec le QR code affiché par Zap."));
+else {
+  if (!near) link = open().catch(() => null);
   // « z » : cette télé sait recevoir les comptes de Zap. Sans Zap sur le téléphone, le bouton ramène ici.
   if (/^[\w-]{22}n?z$/.test(mark) && /Android/.test(navigator.userAgent)) {
     $('#zap').hidden = false;
-    $('#zap a').href = 'intent://comptes/' + mark + '#Intent;scheme=zap;package=fr.vitrail.tv.essai;S.browser_fallback_url=' + encodeURIComponent(location.href.split('#')[0] + '#' + mark.replace(/z$/, '')) + ';end';
+    $('#zap a').href = 'intent://comptes/' + mark + location.search + '#Intent;scheme=zap;package=fr.vitrail.tv.essai;S.browser_fallback_url=' + encodeURIComponent(location.href.split('#')[0] + '#' + mark.replace(/z$/, '')) + ';end';
   }
+  go(want === 't' && $('#zap').hidden ? 'xtream' : '');
 }
 form.onsubmit = async e => {
-  e.preventDefault();
-  const v = k => f[k].value.trim(), o = kind === 'm3u' ? { type: 'm3u', playlist: v('playlist'), epg: v('epg') } : { type: 'xtream', server: v('server'), user: v('user'), password: v('password'), epg: '' };
-  if (named) o.name = v('name');
-  if (kind === 'm3u' ? !o.playlist : !o.server || !o.user || !o.password) { say(kind === 'm3u' ? "Écris d'abord le lien de ta playlist." : "Remplis l'adresse du serveur, l'identifiant et le mot de passe.", 'erreur'); return; }
-  send.disabled = true; say('Connexion…');
+  if (e) e.preventDefault();
+  const v = k => f[k].value.trim(), mine = kind, plex = kind === 'plex', o = plex ? { type: 'plex' } : kind === 'm3u' ? { type: 'm3u', playlist: v('playlist'), epg: v('epg') } : { type: kind, server: v('server'), user: v('user'), password: kind === 'jellyfin' ? f.password.value : v('password'), epg: '' };
+  if (kind === 'm3u' && !o.playlist) { say("Écris d'abord le lien de ta playlist.", 'erreur'); return; }
+  if (kind === 'xtream' && (!o.server || !o.user || !o.password)) { say("Remplis l'adresse du serveur, l'identifiant et le mot de passe.", 'erreur'); return; }
+  if (kind === 'jellyfin' && (!o.server || !o.user)) { say("Remplis l'adresse du serveur et l'identifiant.", 'erreur'); return; }
+  send.disabled = true; send.textContent = plex ? 'Réessayer' : 'Connecter'; say('Connexion…');
   try {
     let a;
     if (near) { const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }); if (!r.ok) throw new Error('refus'); a = await r.json(); }
     else a = await (await link)(o);
-    if (a.ok) { form.hidden = $('#mot').hidden = $('#zap').hidden = true; $('#fini').textContent = "C'est bon ! Tu peux fermer cette page."; } else say(a.error || "Zap n'a pas pu se connecter.", 'erreur');
+    // Parti sur un autre choix entre-temps.
+    if (kind !== mine) { if (!a.ok) { send.disabled = false; return; } }
+    if (a.plex) {
+      const code = String(a.plex).replace(/\W/g, '').slice(0, 8), box = el('div', 'code', ''), b = el('a', 'gros', 'Continuer sur Plex');
+      box.append(...Array.from(code).map(c => el('span', '', c)));
+      b.href = 'https://www.plex.tv/link/?pin=' + code; b.target = '_blank'; b.rel = 'noopener noreferrer';
+      done('Plus qu\'à valider ce code', box, el('p', '', 'Connecte-toi à Plex, valide, et la télé suit toute seule.'), b);
+    } else if (a.ok) done("C'est bon !", el('p', '', 'La télé est connectée. Tu peux fermer cette page.')); else say(a.error || "Zap n'a pas pu se connecter.", 'erreur');
   } catch (x) { say(x.message === 'muet' ? "Zap n'a pas répondu. Vérifie que le QR code est toujours à l'écran, puis scanne-le de nouveau." : near ? "Zap ne répond plus. Vérifie que ce téléphone est sur le même Wi-Fi et que le QR code est toujours à l'écran." : 'Envoi impossible. Vérifie ta connexion à Internet, puis réessaie.', 'erreur'); }
   send.disabled = false;
 };
