@@ -9,8 +9,9 @@ Programme TV des chaînes françaises, réduit aux quatre jours qui viennent, pu
 
 ## Sorties des plateformes
 
-Débuts de séries et de saisons sur Netflix, Prime Video et Apple TV, pour les six semaines qui viennent. Refait deux fois par jour.
+Débuts de séries et de saisons sur Netflix, Prime Video et Apple TV, pour les six semaines qui viennent, et films jusqu’à six mois. Refait deux fois par jour.
 
-- Source : [TVmaze](https://www.tvmaze.com), sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Le fichier est diffusé sous la même licence.
+- Séries : [TVmaze](https://www.tvmaze.com). Films : listes de films originaux de [Wikipédia en anglais](https://en.wikipedia.org/wiki/Lists_of_Netflix_original_films), titres français de [Wikidata](https://www.wikidata.org). TVmaze et Wikipédia sont sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Le fichier est diffusé sous la même licence.
+- Si les listes de films ne se lisent plus, les séries sortent quand même.
 - Fichier : branche `sorties`, `sorties.json`.
 - Une liste trop courte n'est pas publiée : la précédente reste en place.
