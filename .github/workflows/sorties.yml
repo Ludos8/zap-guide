@@ -17,6 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 sorties.py
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
       - name: Publier sur la branche sorties, sans garder les anciennes
         run: |
           git config user.name 'github-actions[bot]'
