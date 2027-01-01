@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Zap : connecter la télé</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Connecter Zap</title>
 <!--
   Page ouverte par le QR code de l'app Zap, pour connecter la télé depuis un téléphone : abonnement IPTV, Jellyfin ou Plex.
   La télé dit ce qu'elle attend juste avant le # : p, tout ; t, l'abonnement ; f, Jellyfin ou Plex. Rien : une version d'avant la 2.0.47, qui ne connaît que l'abonnement.
@@ -31,7 +31,7 @@
   [hidden] { display: none !important; }
 </style></head><body><main>
 <header><button id="retour" type="button" aria-label="Retour" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7l7 7"/></svg></button><svg id="logo" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#4B3BFF"/><path d="M32 30H90L62 72H90V90H28L58 48H32Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg></header>
-<h1>Connecte la télé</h1>
+<h1>Connecte Zap</h1>
 <div id="choix" hidden>
   <div id="zap" hidden><a class="gros">Envoyer les comptes de Zap</a></div>
   <button class="ligne" type="button" data-t="xtream"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8.500 20.500h7"/></svg>IPTV</button>
@@ -68,7 +68,7 @@ const say = (t, c) => { note.textContent = t; note.className = c || ''; }, title
 const go = k => {
   kind = k;
   say('');
-  title(titles[k] || (more ? 'Ajouter autre chose\u00a0?' : /[fjx]/.test(want) ? 'Tes films et tes séries' : 'Connecte la télé'));
+  title(titles[k] || (more ? 'Ajouter autre chose\u00a0?' : /[fjx]/.test(want) ? 'Tes films et tes séries' : 'Connecte Zap'));
   $('#choix').hidden = !!k; form.hidden = !k; $('#fini').hidden = true;
   const back = !!k && (more || want !== 't' || !$('#zap').hidden);
   $('#retour').hidden = !back; $('#logo').style.display = back ? 'none' : '';
@@ -82,7 +82,7 @@ const offer = () => document.querySelectorAll('.ligne').forEach(b => { const onl
 offer();
 // La télé attend l'autre moitié : chaînes, ou films et séries. Un refus lui dit d'ouvrir l'app, sans attendre sa réponse.
 const next = w => { more = true; want = w; form.reset(); offer(); $('#zap').hidden = true; $('#assez').hidden = false; send.textContent = 'Connecter'; go(''); };
-const fine = () => done("C'est bon !", el('p', '', 'La télé est connectée. Tu peux fermer cette page.'));
+const fine = () => done("C'est bon !", el('p', '', 'Zap est connecté. Tu peux fermer cette page.'));
 $('#assez').onclick = () => { fine(); link.then(f => f({ type: 'fini' })).catch(() => {}); };
 $('#retour').onclick = () => go('');
 $('#voir').onclick = () => { const on = f.password.type === 'password'; f.password.type = on ? 'text' : 'password'; $('#voir').textContent = on ? 'Cacher' : 'Voir'; };
@@ -117,7 +117,7 @@ const open = async () => {
     try { return await Promise.race([answer(), put()]); } finally { over = true; open.forEach(s => s.abort()); }
   };
 };
-if (!near && !/^[\w-]{22}n?z?$/.test(mark)) done("Scanne le QR code de la télé", el('p', '', "Cette page s'ouvre avec le QR code affiché par Zap."));
+if (!near && !/^[\w-]{22}n?z?$/.test(mark)) done("Scanne le QR code de Zap", el('p', '', "Cette page s'ouvre avec le QR code affiché par Zap."));
 else {
   if (!near) link = open().catch(() => null);
   // « z » : cette télé sait recevoir les comptes de Zap. Sans Zap sur le téléphone, le bouton ramène ici.
@@ -144,7 +144,7 @@ form.onsubmit = async e => {
       const code = String(a.plex).replace(/\W/g, '').slice(0, 8), box = el('div', 'code', ''), b = el('a', 'gros', 'Continuer sur Plex');
       box.append(...Array.from(code).map(c => el('span', '', c)));
       b.href = 'https://www.plex.tv/link/?pin=' + code; b.target = '_blank'; b.rel = 'noopener noreferrer';
-      done('Plus qu\'à valider ce code', box, el('p', '', 'Connecte-toi à Plex, valide, et la télé suit toute seule.'), b);
+      done('Plus qu\'à valider ce code', box, el('p', '', 'Connecte-toi à Plex, valide, et Zap suit tout seul.'), b);
     } else if (a.ok && !near && /^[tf]$/.test(a.more)) next(a.more); else if (a.ok) fine(); else say(a.error || "Zap n'a pas pu se connecter.", 'erreur');
   } catch (x) { say(x.message === 'muet' ? "Zap n'a pas répondu. Vérifie que le QR code est toujours à l'écran, puis scanne-le de nouveau." : near ? "Zap ne répond plus. Vérifie que ce téléphone est sur le même Wi-Fi et que le QR code est toujours à l'écran." : 'Envoi impossible. Vérifie ta connexion à Internet, puis réessaie.', 'erreur'); }
   send.disabled = false;
