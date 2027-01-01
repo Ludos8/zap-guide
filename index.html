@@ -117,7 +117,13 @@ const open = async () => {
     try { return await Promise.race([answer(), put()]); } finally { over = true; open.forEach(s => s.abort()); }
   };
 };
-if (!near && !/^[\w-]{22}n?z?$/.test(mark)) done("Scanne le QR code de Zap", el('p', '', "Cette page s'ouvre avec le QR code affiché par Zap."));
+// « Relier un appareil » : les deux ont déjà Zap. Le numéro se tape dans ses réglages, ou s'ouvre directement sur Android.
+if (!near && location.search === '?r' && /^\d{6}$/.test(mark)) {
+  const box = el('div', 'code', ''), open = el('a', 'gros', 'Ouvrir Zap');
+  box.append(...Array.from(mark).map(c => el('span', '', c)));
+  open.href = 'intent://comptes/' + mark + '?r#Intent;scheme=zap;package=fr.vitrail.tv.essai;end'; open.hidden = !/Android/.test(navigator.userAgent);
+  done('Relier cet appareil', el('p', '', 'Dans Zap : Réglages, « Profil et comptes », « Appareils reliés », « Taper un numéro ».'), box, open);
+} else if (!near && !/^[\w-]{22}n?z?$/.test(mark)) done("Scanne le QR code de Zap", el('p', '', "Cette page s'ouvre avec le QR code affiché par Zap."));
 else {
   if (!near) link = open().catch(() => null);
   // « z » : cette télé sait recevoir les comptes de Zap. Sans Zap sur le téléphone, le bouton ramène ici.
