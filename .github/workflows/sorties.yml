@@ -1,0 +1,28 @@
+name: Sorties des plateformes
+on:
+  schedule:
+    - cron: '20 5 * * *'
+    - cron: '20 15 * * *'
+  push:
+    branches: [main]
+    paths: [sorties.py, .github/workflows/sorties.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sorties
+jobs:
+  sorties:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 sorties.py
+      - name: Publier sur la branche sorties, sans garder les anciennes
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --orphan nouveau
+          git rm -rfq --cached .
+          git add -f sorties.json
+          git commit -qm "Sorties du $(date -u +%F)"
+          git push -f origin nouveau:sorties
