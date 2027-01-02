@@ -104,11 +104,27 @@ def net(o):
     return {k: v for k, v in o.items() if v}
 
 
+def videos(l, saison=0):
+    """Numéros YouTube des bandes-annonces, trois au plus : en français d'abord, puis celles de l'éditeur. saison : seulement celles qui la nomment."""
+    l = [v for v in l or [] if v.get('site') == 'YouTube' and v.get('type') in ('Trailer', 'Teaser') and re.fullmatch(r'[\w-]{11}', v.get('key') or '') and v.get('iso_639_1') in ('fr', 'en')]
+    if saison:
+        l = [v for v in l if re.search(r'\b(season|saison)\s*%d\b|\bS0?%d\b' % (saison, saison), v.get('name') or '', re.I)]
+    l.sort(key=lambda v: v.get('published_at') or '', reverse=True)
+    l.sort(key=lambda v: (v['iso_639_1'] != 'fr', v['type'] != 'Trailer', not v.get('official')))
+    return list(dict.fromkeys(v['key'] for v in l))[:3]
+
+
+def videos_serie(f, saison):
+    """Celles de la saison. À défaut, celles de la série : toutes pour une première saison, sinon seulement si leur titre dit laquelle."""
+    l = videos(tmdb('tv/%d/season/%d/videos' % (f['id'], saison), language='fr-FR', include_video_language='fr,en').get('results'))
+    return l or videos((f.get('videos') or {}).get('results'), 0 if saison == 1 else saison)
+
+
 # ---------- Films ----------
 
 def film(i, debut, fin):
     """Une entrée par plateforme où ce film arrive en France."""
-    f = tmdb('movie/%d' % i, language='fr-FR', append_to_response='release_dates,alternative_titles,images,credits', include_image_language='fr,en,null')
+    f = tmdb('movie/%d' % i, language='fr-FR', append_to_response='release_dates,alternative_titles,images,credits,videos', include_image_language='fr,en,null', include_video_language='fr,en')
     dates = next((r['release_dates'] for r in (f.get('release_dates') or {}).get('results', []) if r['iso_3166_1'] == 'FR'), [])
     l, titre = {}, francais(f, 'title', 'original_title') or lisible(f.get('original_title'))
     for d in dates:
@@ -119,7 +135,7 @@ def film(i, debut, fin):
     genre = next((g['name'] for g in f.get('genres') or []), '')
     o, an = f.get('original_title') or '', (f.get('release_date') or '')[:4]
     # L'année de sortie : un film arrive parfois des années après le cinéma, et Zap le cherche sur le serveur avec elle.
-    return [net({**images(f), **infos(f), 'd': d, 'p': p, 't': titre, 'y': int(an) if an.isdigit() else 0, 'i': affiche(f), 'g': genre[:1] + genre[1:].lower(), 'o': o if o != titre else '', 'imdb': f.get('imdb_id') or ''}) for p, d in l.items()]
+    return [net({**images(f), **infos(f), 'v': videos((f.get('videos') or {}).get('results')), 'd': d, 'p': p, 't': titre, 'y': int(an) if an.isdigit() else 0, 'i': affiche(f), 'g': genre[:1] + genre[1:].lower(), 'o': o if o != titre else '', 'imdb': f.get('imdb_id') or ''}) for p, d in l.items()]
 
 
 def films(jour):
@@ -144,7 +160,7 @@ def proche(a, b, jours):
 
 def fiche(s, saison, jour):
     """La série chez TMDB : par son numéro public, sinon par son nom si la saison tombe à la même date."""
-    x, lire = s.get('externals') or {}, lambda i: tmdb('tv/%d' % i, language='fr-FR', append_to_response='watch/providers,external_ids,alternative_titles,images,credits,aggregate_credits', include_image_language='fr,en,null')
+    x, lire = s.get('externals') or {}, lambda i: tmdb('tv/%d' % i, language='fr-FR', append_to_response='watch/providers,external_ids,alternative_titles,images,credits,aggregate_credits,videos', include_image_language='fr,en,null', include_video_language='fr,en')
     for numero, source in ((x.get('imdb'), 'imdb_id'), (x.get('thetvdb'), 'tvdb_id')):
         r = numero and tmdb('find/%s' % numero, external_source=source).get('tv_results')
         if r:
@@ -182,7 +198,7 @@ def serie(e):
     titre = francais(f, 'name', 'original_name') or lisible(s['name'])
     if not titre:
         return None
-    return f['id'], net({**images(f), **infos(f, s), 'd': e['airdate'], 'p': p, 't': titre, 's': e['season'], 'i': affiche(f) or (s.get('image') or {}).get('medium') or '', 'g': GENRES.get(s.get('type'), ''), 'o': s['name'] if s['name'] != titre else '',
+    return f['id'], net({**images(f), **infos(f, s), 'v': videos_serie(f, e['season']), 'd': e['airdate'], 'p': p, 't': titre, 's': e['season'], 'i': affiche(f) or (s.get('image') or {}).get('medium') or '', 'g': GENRES.get(s.get('type'), ''), 'o': s['name'] if s['name'] != titre else '',
                          'imdb': x.get('imdb') or y.get('imdb_id') or '', 'tvdb': x.get('thetvdb') or y.get('tvdb_id') or 0})
 
 
@@ -192,7 +208,7 @@ def oubliees(jour, vues):
     for p, chaine in CHAINES.items():
         for page in (1, 2):
             for r in tmdb('discover/tv', with_networks=chaine, page=page, **{'air_date.gte': debut, 'air_date.lte': fin}).get('results', []):
-                f = tmdb('tv/%d' % r['id'], language='fr-FR', append_to_response='watch/providers,external_ids,alternative_titles,images,credits,aggregate_credits', include_image_language='fr,en,null')
+                f = tmdb('tv/%d' % r['id'], language='fr-FR', append_to_response='watch/providers,external_ids,alternative_titles,images,credits,aggregate_credits,videos', include_image_language='fr,en,null', include_video_language='fr,en')
                 titre = francais(f, 'name', 'original_name') if f else ''
                 if not titre or [n['id'] for n in f.get('networks') or []] != [chaine] or {g['id'] for g in f.get('genres') or []} & {10763, 10767} or not en_france(f, p):
                     continue
@@ -203,7 +219,7 @@ def oubliees(jour, vues):
                     if a['season_number'] > 0 and debut <= (a.get('air_date') or '') <= fin and (f['id'], a['season_number']) not in vues:
                         vues.add((f['id'], a['season_number']))
                         g, x, o = {k['id'] for k in f.get('genres') or []}, f.get('external_ids') or {}, lisible(f.get('original_name'))
-                        l.append(net({**images(f), **infos(f), 'd': a['air_date'], 'p': p, 't': titre, 's': a['season_number'], 'i': affiche(f), 'g': 'Animation' if 16 in g else 'Documentaire' if 99 in g else 'Téléréalité' if 10764 in g else '',
+                        l.append(net({**images(f), **infos(f), 'v': videos_serie(f, a['season_number']), 'd': a['air_date'], 'p': p, 't': titre, 's': a['season_number'], 'i': affiche(f), 'g': 'Animation' if 16 in g else 'Documentaire' if 99 in g else 'Téléréalité' if 10764 in g else '',
                                       'o': o if o != titre else '', 'imdb': x.get('imdb_id') or '', 'tvdb': x.get('tvdb_id') or 0}))
                         print('  ajoutée par TMDB :', a['air_date'], p, titre, 'saison', a['season_number'])
     return l
