@@ -83,8 +83,9 @@ def film(i, debut, fin):
             if d['type'] == 4 and note.search(d.get('note') or '') and debut <= jour <= fin and titre and not f.get('adult'):
                 l[p] = min(jour, l.get(p, jour))
     genre = next((g['name'] for g in f.get('genres') or []), '')
-    o = f.get('original_title') or ''
-    return [net({'d': d, 'p': p, 't': titre, 'i': affiche(f), 'g': genre[:1] + genre[1:].lower(), 'o': o if o != titre else '', 'imdb': f.get('imdb_id') or ''}) for p, d in l.items()]
+    o, an = f.get('original_title') or '', (f.get('release_date') or '')[:4]
+    # L'année de sortie : un film arrive parfois des années après le cinéma, et Zap le cherche sur le serveur avec elle.
+    return [net({'d': d, 'p': p, 't': titre, 'y': int(an) if an.isdigit() else 0, 'i': affiche(f), 'g': genre[:1] + genre[1:].lower(), 'o': o if o != titre else '', 'imdb': f.get('imdb_id') or ''}) for p, d in l.items()]
 
 
 def films(jour):
