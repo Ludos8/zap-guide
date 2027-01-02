@@ -25,6 +25,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout --orphan nouveau
           git rm -rfq --cached .
-          git add -f sorties.json
+          git add -f $(ls sorties.json vus.json 2>/dev/null)
           git commit -qm "Sorties du $(date -u +%F)"
           git push -f origin nouveau:sorties

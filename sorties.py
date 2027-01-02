@@ -1,6 +1,7 @@
 """Prépare les sorties de Netflix, Disney+, Prime Video et Apple TV en France pour Zap.
 
 Films : TMDB, qui donne pour la France le jour et la plateforme. Un film sans date française n'est pas gardé.
+VOD : films du cinéma que TMDB (données JustWatch) dit à louer ou à acheter en France. Il ne donne presque jamais le jour : c'est alors celui où le film y apparaît, retenu dans vus.json.
 Séries : jours de TVmaze, puis TMDB pour savoir si la plateforme les propose en France, leur titre français et leur affiche.
 La clé TMDB vient des secrets du dépôt (TMDB_KEY) et n'est jamais écrite.
 """
@@ -96,6 +97,61 @@ def films(jour):
         pages, page = r.get('total_pages', 1), page + 1
     with cf.ThreadPoolExecutor(6) as ex:
         return sorted((o for l in ex.map(lambda i: film(i, debut, fin), dict.fromkeys(ids)) for o in l), key=lambda o: (o['d'], o['t']))
+
+
+# ---------- VOD ----------
+
+VUS = 'https://raw.githubusercontent.com/Ludos8/zap-guide/sorties/vus.json'
+# Magasins de vidéos en France, sous le nom que tout le monde connaît.
+MAGASINS = {'Amazon Video': 'Prime Video', 'Apple TV Store': 'Apple TV', 'Apple TV': 'Apple TV', 'Canal VOD': 'Canal VOD', 'Orange VOD': 'Orange', 'Rakuten TV': 'Rakuten TV', 'YouTube': 'YouTube', 'Google Play Movies': 'Google Play', 'Premiere Max': 'Première Max', 'Pathé Home': 'Pathé Home', 'ARTE VOD': 'Arte VOD'}
+ACHAT = re.compile(r'vod', re.I)
+
+
+def louables(types, debut, fin):
+    """Films à louer ou à acheter en France, sortis en France entre ces deux jours."""
+    l, page, pages = [], 1, 1
+    while page <= min(pages, 30):
+        r = tmdb('discover/movie', region='FR', watch_region='FR', with_watch_monetization_types='rent|buy', with_release_type=types, page=page, sort_by='popularity.desc', **{'release_date.gte': debut, 'release_date.lte': fin})
+        l += r.get('results', [])
+        pages, page = r.get('total_pages', 1), page + 1
+    return l
+
+
+def louable(i, jour, vu):
+    """vu : jour où le film est apparu, ou 0 s'il était déjà là la première fois."""
+    f = tmdb('movie/%d' % i, language='fr-FR', append_to_response='release_dates,alternative_titles,watch/providers')
+    dates = next((r['release_dates'] for r in (f.get('release_dates') or {}).get('results', []) if r['iso_3166_1'] == 'FR'), [])
+    offre = ((f.get('watch/providers') or {}).get('results') or {}).get('FR') or {}
+    noms = {o['provider_name'] for k in ('rent', 'buy') for o in offre.get(k, [])}
+    cine = min([d['release_date'][:10] for d in dates if d['type'] in (2, 3)] or [''])
+    # Sans note, ou « VOD » : une vraie sortie à l'achat ou à la location. Les autres notes sont des chaînes et des abonnements.
+    connus = [d['release_date'][:10] for d in dates if d['type'] == 4 and (not (d.get('note') or '').strip() or ACHAT.search(d['note']))]
+    sortie = min(connus or [''])
+    titre, il_y_a = francais(f, 'title', 'original_title') or lisible(f.get('original_title')), lambda n: (jour - dt.timedelta(n)).isoformat()
+    # Une ressortie d'un vieux film, ou un film à peine proposé, n'est pas une nouveauté.
+    if not titre or f.get('adult') or len(noms) < 3 or (f.get('release_date') or '') < il_y_a(900) or not (cine > il_y_a(330) or not cine and sortie > il_y_a(120)):
+        return None
+    genre, o, titre = next((g['name'] for g in f.get('genres') or []), ''), f.get('original_title') or '', titre.strip('\u200e\u200f ')
+    return net({'d': sortie or vu or '', 'p': 'vod', 't': titre, 'i': affiche(f), 'g': genre[:1] + genre[1:].lower(), 'o': o if o != titre else '', 'imdb': f.get('imdb_id') or '', 'c': cine, 'w': [n for n in dict.fromkeys(MAGASINS.values()) if any(MAGASINS.get(x) == n for x in noms)][:5]})
+
+
+def vod(jour):
+    debut, fin, avant = (jour - dt.timedelta(330)).isoformat(), (jour + dt.timedelta(APRES)).isoformat(), demander(VUS)
+    cine = louables('2|3', debut, jour.isoformat())
+    direct = louables('4', (jour - dt.timedelta(120)).isoformat(), fin)
+    vus = dict(avant or {})
+    for x in cine + direct:
+        vus.setdefault(str(x['id']), jour.isoformat() if avant else 0)
+    connus = [x for x in cine + direct if x.get('vote_count', 0) >= 20 or x.get('popularity', 0) >= 3]
+    recents = [x['id'] for x in connus if str(vus[str(x['id'])]) > (jour - dt.timedelta(45)).isoformat()]
+    ids = list(dict.fromkeys(recents + [x['id'] for x in direct if x in connus] + [x['id'] for x in cine if x in connus][:110]))
+    with cf.ThreadPoolExecutor(6) as ex:
+        l = [o for o in ex.map(lambda i: louable(i, jour, vus[str(i)]), ids) if o]
+    if len(l) < 10:
+        raise ValueError('liste trop courte')
+    # Les derniers arrivés, puis les derniers passés au cinéma.
+    l.sort(key=lambda o: (o.get('d', '') if o.get('d', '') > (jour - dt.timedelta(45)).isoformat() else '', o.get('c', '')), reverse=True)
+    return l[:80], vus
 
 
 # ---------- Séries ----------
@@ -200,9 +256,17 @@ if __name__ == '__main__':
         sys.exit('Clé TMDB absente des secrets du dépôt (TMDB_KEY)')
     aujourdhui = dt.datetime.now(dt.timezone.utc).date()
     f, s = films(aujourdhui), series(aujourdhui)
-    print('%d séries et %d films ; sans affiche : %d' % (len(s), len(f), sum(1 for o in s + f if not o.get('i'))))
+    try:
+        v, vus = vod(aujourdhui)
+    except Exception as e:  # Les autres sorties n'attendent pas la VOD : sa dernière liste reste. Le détail n'est pas affiché, il peut contenir la clé.
+        print('VOD gardée telle quelle :', type(e).__name__)
+        v, vus = (demander(VUS.replace('vus.json', 'sorties.json')) or {}).get('vod', []), demander(VUS)
+    print('%d séries, %d films et %d en VOD (%d suivis) ; sans affiche : %d' % (len(s), len(f), len(v), len(vus or {}), sum(1 for o in s + f + v if not o.get('i'))))
     # Mieux vaut garder le fichier de la veille qu'en publier un vide.
     if len(s) < 6 or not f:
         sys.exit('Trop peu de sorties')
     with open('sorties.json', 'w', encoding='utf-8', newline='\n') as sortie:
-        json.dump({'v': 1, 'at': aujourdhui.isoformat(), 'source': 'TVmaze, TMDB', 'tmdb': 1, 'series': s, 'films': f}, sortie, ensure_ascii=False, separators=(',', ':'))
+        json.dump({'v': 1, 'at': aujourdhui.isoformat(), 'source': 'TVmaze, TMDB', 'tmdb': 1, 'series': s, 'films': f, 'vod': v}, sortie, ensure_ascii=False, separators=(',', ':'))
+    if vus:
+        with open('vus.json', 'w', encoding='utf-8', newline='\n') as sortie:
+            json.dump(vus, sortie, separators=(',', ':'))
