@@ -1,0 +1,29 @@
+{
+  "app": "fr.vitrail.tv.essai",
+  "code": 177,
+  "version": "2.0.94",
+  "file": "Zap-2.0.94.apk",
+  "sha": "99ae0eaf87978bd3477fba961eaa3f974e618e9351463d759a817f9b5636b41d",
+  "notes": [
+    "Ajout : écran « En ce moment », qui regarde quoi sur le serveur Jellyfin, pour ses administrateurs",
+    "Ajout : bande-annonce dans la fiche des titres à venir",
+    "Ajout : bilan de l’année dans Réglages, Profil et comptes",
+    "Ajout : téléchargement hors ligne avec Plex, sur téléphone et tablette",
+    "Ajout : choix des notifications à recevoir",
+    "Ajout : nom du profil au choix, aussi avec Jellyfin ou Plex",
+    "Ajout : icône verte sur les films et épisodes téléchargés, avec suppression depuis la fiche",
+    "Amélioration : chaîne d’un match lue dans le nom de la chaîne"
+  ],
+  "windows": {
+    "version": "2.0.94",
+    "file": "Zap-2.0.94.exe",
+    "sha": "9d410ea893a0f1d32747f11a42db470f092a363b2ce444312fc7fcc5c696b351"
+  },
+  "tele": {
+    "version": "2.0.94",
+    "file": "Zap-tele-2.0.94.json",
+    "size": 1182256,
+    "sha": "40680dc9f440a71c957a4814a820fd2f5596daa835ed02ded8ec707449d8cbaa",
+    "socle": 1
+  }
+}
