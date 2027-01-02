@@ -50,6 +50,13 @@ def affiche(o):
     return 'https://image.tmdb.org/t/p/w342' + o['poster_path'] if o.get('poster_path') else ''
 
 
+def images(o):
+    """Pour un affichage en grand : « b » une image large sans texte, « l » le titre dessiné, en français sinon en anglais, « r » le résumé français."""
+    logos = [x for langue in ('fr', 'en') for x in (o.get('images') or {}).get('logos') or [] if x.get('iso_639_1') == langue and x['file_path'].endswith('.png')]
+    return {'b': 'https://image.tmdb.org/t/p/w1280' + o['backdrop_path'] if o.get('backdrop_path') else '',
+            'l': 'https://image.tmdb.org/t/p/w500' + logos[0]['file_path'] if logos else '', 'r': (o.get('overview') or '').strip()[:400]}
+
+
 def lisible(nom):
     """« High Korea: 약한 사람들 » : la partie illisible s'en va."""
     return re.sub(r'[\s:–-]+$', '', LATIN.sub('', nom or '')).strip()
@@ -74,7 +81,7 @@ def net(o):
 
 def film(i, debut, fin):
     """Une entrée par plateforme où ce film arrive en France."""
-    f = tmdb('movie/%d' % i, language='fr-FR', append_to_response='release_dates,alternative_titles')
+    f = tmdb('movie/%d' % i, language='fr-FR', append_to_response='release_dates,alternative_titles,images', include_image_language='fr,en,null')
     dates = next((r['release_dates'] for r in (f.get('release_dates') or {}).get('results', []) if r['iso_3166_1'] == 'FR'), [])
     l, titre = {}, francais(f, 'title', 'original_title') or lisible(f.get('original_title'))
     for d in dates:
@@ -85,7 +92,7 @@ def film(i, debut, fin):
     genre = next((g['name'] for g in f.get('genres') or []), '')
     o, an = f.get('original_title') or '', (f.get('release_date') or '')[:4]
     # L'année de sortie : un film arrive parfois des années après le cinéma, et Zap le cherche sur le serveur avec elle.
-    return [net({'d': d, 'p': p, 't': titre, 'y': int(an) if an.isdigit() else 0, 'i': affiche(f), 'g': genre[:1] + genre[1:].lower(), 'o': o if o != titre else '', 'imdb': f.get('imdb_id') or ''}) for p, d in l.items()]
+    return [net({**images(f), 'd': d, 'p': p, 't': titre, 'y': int(an) if an.isdigit() else 0, 'i': affiche(f), 'g': genre[:1] + genre[1:].lower(), 'o': o if o != titre else '', 'imdb': f.get('imdb_id') or ''}) for p, d in l.items()]
 
 
 def films(jour):
@@ -110,7 +117,7 @@ def proche(a, b, jours):
 
 def fiche(s, saison, jour):
     """La série chez TMDB : par son numéro public, sinon par son nom si la saison tombe à la même date."""
-    x, lire = s.get('externals') or {}, lambda i: tmdb('tv/%d' % i, language='fr-FR', append_to_response='watch/providers,external_ids,alternative_titles')
+    x, lire = s.get('externals') or {}, lambda i: tmdb('tv/%d' % i, language='fr-FR', append_to_response='watch/providers,external_ids,alternative_titles,images', include_image_language='fr,en,null')
     for numero, source in ((x.get('imdb'), 'imdb_id'), (x.get('thetvdb'), 'tvdb_id')):
         r = numero and tmdb('find/%s' % numero, external_source=source).get('tv_results')
         if r:
@@ -148,7 +155,7 @@ def serie(e):
     titre = francais(f, 'name', 'original_name') or lisible(s['name'])
     if not titre:
         return None
-    return f['id'], net({'d': e['airdate'], 'p': p, 't': titre, 's': e['season'], 'i': affiche(f) or (s.get('image') or {}).get('medium') or '', 'g': GENRES.get(s.get('type'), ''), 'o': s['name'] if s['name'] != titre else '',
+    return f['id'], net({**images(f), 'd': e['airdate'], 'p': p, 't': titre, 's': e['season'], 'i': affiche(f) or (s.get('image') or {}).get('medium') or '', 'g': GENRES.get(s.get('type'), ''), 'o': s['name'] if s['name'] != titre else '',
                          'imdb': x.get('imdb') or y.get('imdb_id') or '', 'tvdb': x.get('thetvdb') or y.get('tvdb_id') or 0})
 
 
@@ -158,7 +165,7 @@ def oubliees(jour, vues):
     for p, chaine in CHAINES.items():
         for page in (1, 2):
             for r in tmdb('discover/tv', with_networks=chaine, page=page, **{'air_date.gte': debut, 'air_date.lte': fin}).get('results', []):
-                f = tmdb('tv/%d' % r['id'], language='fr-FR', append_to_response='watch/providers,external_ids,alternative_titles')
+                f = tmdb('tv/%d' % r['id'], language='fr-FR', append_to_response='watch/providers,external_ids,alternative_titles,images', include_image_language='fr,en,null')
                 titre = francais(f, 'name', 'original_name') if f else ''
                 if not titre or [n['id'] for n in f.get('networks') or []] != [chaine] or {g['id'] for g in f.get('genres') or []} & {10763, 10767} or not en_france(f, p):
                     continue
@@ -169,7 +176,7 @@ def oubliees(jour, vues):
                     if a['season_number'] > 0 and debut <= (a.get('air_date') or '') <= fin and (f['id'], a['season_number']) not in vues:
                         vues.add((f['id'], a['season_number']))
                         g, x, o = {k['id'] for k in f.get('genres') or []}, f.get('external_ids') or {}, lisible(f.get('original_name'))
-                        l.append(net({'d': a['air_date'], 'p': p, 't': titre, 's': a['season_number'], 'i': affiche(f), 'g': 'Animation' if 16 in g else 'Documentaire' if 99 in g else 'Téléréalité' if 10764 in g else '',
+                        l.append(net({**images(f), 'd': a['air_date'], 'p': p, 't': titre, 's': a['season_number'], 'i': affiche(f), 'g': 'Animation' if 16 in g else 'Documentaire' if 99 in g else 'Téléréalité' if 10764 in g else '',
                                       'o': o if o != titre else '', 'imdb': x.get('imdb_id') or '', 'tvdb': x.get('tvdb_id') or 0}))
                         print('  ajoutée par TMDB :', a['air_date'], p, titre, 'saison', a['season_number'])
     return l
